@@ -80,3 +80,17 @@ def load_official_split(splits_mat):
     train = s["trainNdxs"].ravel().astype(int) - 1
     test = s["testNdxs"].ravel().astype(int) - 1
     return train, test
+
+
+def scene_names(mat_path):
+    """Nama adegan per citra (indeks berbasis 0), mis. 'kitchen_0028b'.
+
+    Huruf terakhir setelah nomor (a, b, ...) menandai rekaman lanjutan dari
+    ruangan yang sama, jadi dibuang agar satu ruangan menjadi satu kelompok.
+    """
+    import re
+
+    with h5py.File(mat_path, "r") as f:
+        refs = f["scenes"][0]
+        names = ["".join(chr(int(c)) for c in np.asarray(f[r]).ravel()) for r in refs]
+    return [re.sub(r"(_\d+)[a-z]$", r"\1", n) for n in names]
