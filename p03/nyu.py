@@ -27,6 +27,7 @@ class NYULabeled:
         self.images = self.f["images"]
         self.depths = self.f["depths"]
         self.raw_depths = self.f["rawDepths"]
+        self._scene_refs = None
 
     def __len__(self):
         return self.images.shape[0]
@@ -42,6 +43,17 @@ class NYULabeled:
     def raw_depth(self, i):
         """Kedalaman mentah Kinect; nilai 0 berarti sensor tidak mengukur."""
         return np.ascontiguousarray(np.asarray(self.raw_depths[i]).T).astype(np.float32)
+
+    def scene(self, i):
+        """Nama adegan, mis. 'kitchen_0028b'. Dipakai untuk interval per adegan.
+        Mengembalikan None bila berkas tidak menyimpan field 'scenes'."""
+        try:
+            if self._scene_refs is None:
+                self._scene_refs = np.asarray(self.f["scenes"]).ravel()
+            chars = np.asarray(self.f[self._scene_refs[i]]).ravel()
+            return "".join(chr(int(c)) for c in chars)
+        except Exception:
+            return None
 
     def close(self):
         self.f.close()

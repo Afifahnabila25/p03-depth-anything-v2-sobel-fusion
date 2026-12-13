@@ -24,3 +24,18 @@ def boundary_band(depth, tau=0.10, radius=3):
     if radius > 0:
         e = ndimage.binary_dilation(e, structure=np.ones((2 * radius + 1,) * 2, bool))
     return e
+
+
+def edge_pr(pred_edges, gt_edges, gt_dilated, tol):
+    """Presisi, recall, dan F1 tepi kedalaman dengan toleransi tol piksel.
+    pred_edges dan gt_edges sudah dibatasi pada area penilaian."""
+    ng, npred = int(gt_edges.sum()), int(pred_edges.sum())
+    if ng == 0:
+        return np.nan, np.nan, np.nan
+    if npred == 0:
+        return 0.0, 0.0, 0.0
+    st = np.ones((2 * tol + 1,) * 2, bool)
+    p = float((pred_edges & gt_dilated).sum() / npred)
+    r = float((gt_edges & ndimage.binary_dilation(pred_edges, structure=st)).sum() / ng)
+    f = 0.0 if p + r == 0 else 2 * p * r / (p + r)
+    return p, r, f

@@ -1,4 +1,4 @@
-# P03 · Penggabungan Dua Skala Berbobot Sobel pada Depth Anything V2
+# P03 · Tepi Tekstur atau Batas Kedalaman? Evaluasi Penggabungan Multiskala pada Depth Anything V2
 
 Kode proyek akhir Deep Learning Kelas A, kode paket P03.
 
@@ -74,6 +74,38 @@ python -m p03.visualize --mat data/nyu_depth_v2_labeled.mat --split-file splits/
     --split val --pred outputs/pred/val --results results/val_align --out figures/val_align
 ```
 
+## Tahap 3: uji akhir pada 654 citra
+
+Satu perintah menjalankan semuanya. Inferensi uji dilewati bila `outputs/pred/test/times.csv`
+sudah ada.
+
+```bash
+bash scripts/run_tahap3.sh
+```
+
+Langkah di dalamnya:
+
+1. `p03.infer --split test`: peta 392 dan 518 untuk 654 citra uji resmi (sekitar 1 jam di CPU).
+2. `p03.evaluate_final --split val`: semua metode pada 200 citra validasi, termasuk dua kontrol
+   lokasi bobot (bobot konstan dengan rerata yang sama dengan skema Sobel, dan mask acak seluas
+   mask Sobel) serta sapuan 16 konfigurasi pembaruan bergerbang geometri. Gerbang dipilih
+   dengan aturan tetap: AbsRel dekat batas terendah di antara konfigurasi yang AbsRel semua
+   piksel dan AbsRel tepi teksturnya tidak lebih buruk dari skala 518. Hasil: `chosen_gate.json`.
+3. `p03.evaluate_final --split test --gate-config ...`: dijalankan sekali pada data uji dengan
+   pengaturan yang sudah dikunci. Melaporkan AbsRel (semua, dekat batas, tepi tekstur, luar
+   batas), delta1, F1 batas dengan toleransi 3 piksel, persentase piksel yang diubah dari peta
+   518, waktu, selisih berpasangan dengan interval 95% dari pengambilan ulang adegan, dan
+   uji Wilcoxon.
+4. `p03.figures_final`: contoh berhasil dan gagal, serta pasangan potongan tepi objek dan
+   tekstur datar.
+
+Pembaruan bergerbang geometri (`fusion.geometry_gate`, `fusion.gated_update`) mulai dari peta
+518 dan hanya mengubah piksel yang tepinya tampak di peta kedalaman 518, juga tampak di foto
+dengan arah gradien yang sejalan, dan tampak pula di peta 392 yang sudah diselaraskan. Di
+piksel itu nilainya diganti dengan kedalaman tetangga (5 x 5) yang warnanya paling mirip
+(`snap`) atau dengan rata-rata dua skala (`blend`), dan besar perubahannya dibatasi. Peta
+kedalaman acuan tidak dipakai oleh metode mana pun; acuan hanya dipakai untuk menilai.
+
 ## Isi folder
 
 | Berkas | Fungsi |
@@ -86,6 +118,9 @@ python -m p03.visualize --mat data/nyu_depth_v2_labeled.mat --split-file splits/
 | `p03/metrics.py` | AbsRel, RMSE, delta1 tanpa penyesuaian skala |
 | `p03/evaluate.py` | semua metode, tabel ringkasan, uji per citra, sapuan, kepekaan tau |
 | `p03/visualize.py` | gambar contoh membaik/memburuk dan pemeriksaan tau |
+| `p03/evaluate_final.py` | Tahap 3: kontrol lokasi bobot, gerbang geometri, F1 batas, interval per adegan |
+| `p03/figures_final.py` | Tahap 3: contoh berhasil/gagal dan pasangan tepi objek/tekstur datar |
+| `scripts/run_tahap3.sh` | menjalankan seluruh Tahap 3 dan membungkus hasil |
 
 ## Keluaran `evaluate.py`
 
