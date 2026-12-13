@@ -1,4 +1,4 @@
-# P03 · Penggabungan Dua Skala Berbobot Sobel pada Depth Anything V2
+# P03 · Texture Edges or Depth Boundaries? Evaluating Multi-Scale Fusion for Monocular Depth Estimation
 
 Kode proyek akhir Deep Learning Kelas A, kode paket P03.
 
@@ -104,3 +104,42 @@ python -m p03.visualize --mat data/nyu_depth_v2_labeled.mat --split-file splits/
   sensor (`rawDepths > 0`). Pakai `--valid-rule standard` untuk protokol tanpa syarat terakhir.
 - Waktu inferensi mencakup praproses, forward, dan interpolasi ke 480 × 640; panggilan
   pemanasan tidak dihitung.
+
+
+## Tahap 3: paper akhir (mengulang semua eksperimen)
+
+**Cara tercepat:** buka `P03_Tahap3_Colab.ipynb` di Google Colab, pilih GPU T4, lalu *Run all*
+(±60–90 menit). Semua angka dan gambar paper keluar di `results/` dan `figures/test3/`,
+termasuk `results/angka_tahap3.md` yang memuat setiap angka di naskah dan jawaban hipotesis.
+
+**Lewat terminal** (setelah `bash scripts/setup_data.sh`; `M` = `--mat data/nyu_depth_v2_labeled.mat --split-file splits/p03_split.json`):
+
+```bash
+# 1. inferensi tiga skala
+python -m p03.infer $M --split val  --repo Depth-Anything-V2 --ckpt checkpoints/depth_anything_v2_metric_hypersim_vits.pth --scales 392 518 644 --out outputs/pred/val
+python -m p03.infer $M --split test --repo Depth-Anything-V2 --ckpt checkpoints/depth_anything_v2_metric_hypersim_vits.pth --scales 392 518 644 --out outputs/pred/test
+# 2. validasi: kontrol lokasi bobot + kalibrasi gerbang -> results/val3/chosen_gate.json
+python -m p03.experiment $M --split val --pred outputs/pred/val --out results/val3 --calibrate
+# 3. model lain (opsional): Depth Pro
+pip install git+https://github.com/apple/ml-depth-pro
+wget -P checkpoints https://ml-site.cdn-apple.com/models/depth-pro/depth_pro.pt
+python -m p03.infer_depthpro $M --split test --ckpt checkpoints/depth_pro.pt --out outputs/pred/test_dpro --fp16
+# 4. uji sekali dengan pengaturan terkunci
+python -m p03.experiment $M --split test --pred outputs/pred/test --extra dpro=outputs/pred/test_dpro \
+    --gate-config results/val3/chosen_gate.json --out results/test3
+# 5. gambar dan angka naskah
+python -m p03.figures3 $M --split test --pred outputs/pred/test --results results/test3 \
+    --gate-config results/val3/chosen_gate.json --out figures/test3
+python -m p03.report3 --val results/val3 --test results/test3 --meta outputs/pred/test/meta.json \
+    --dpro-meta outputs/pred/test_dpro/meta.json --figinfo figures/test3/figures_info.json --out results/angka_tahap3.md
+```
+
+| Berkas baru | Fungsi |
+|---|---|
+| `p03/gate.py` | usulan: gerbang kesepakatan geometri (gradien kedalaman 518 ∧ gradien foto ∧ arah sejajar), perubahan dibatasi |
+| `p03/experiment.py` | semua metode, kontrol bobot konstan dan mask acak, area semua/batas/tekstur/datar, BF-score, luas mask, waktu, kalibrasi |
+| `p03/bfscore.py` | boundary F-score kedalaman dengan toleransi piksel |
+| `p03/stats.py` | interval 95% bootstrap per adegan, uji Wilcoxon per citra |
+| `p03/infer_depthpro.py` | Depth Pro sebagai model pembanding lain |
+| `p03/figures3.py` | contoh berhasil/gagal dengan potongan tepi objek dan tekstur datar |
+| `p03/report3.py`, `p03/fill_docx.py` | angka naskah, jawaban hipotesis, pengisian naskah otomatis |
