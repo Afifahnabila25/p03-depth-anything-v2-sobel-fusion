@@ -1,8 +1,11 @@
-<<<<<<< HEAD
-# P03 · Tepi Tekstur atau Batas Kedalaman? Evaluasi Penggabungan Multiskala pada Depth Anything V2
-=======
-# P03 · Texture Edges or Depth Boundaries? Evaluating Multi-Scale Fusion for Monocular Depth Estimation
->>>>>>> eaca4aaa731b7bedea924caf18457ffdec9a3389
+# P03 · Texture Edges versus Depth Boundaries: Evaluating Multi-Scale Fusion for Monocular Depth Estimation
+
+> **Angka dan gambar paper akhir (Tahap 3)** dihasilkan oleh `P03_Tahap3_Colab.ipynb`
+> (`p03/experiment.py`, `p03/gate.py`, `p03/figures3.py`, `p03/report3.py`); lihat bagian
+> "Tahap 3: paper akhir" di bawah. Gambar contoh pada paper dibuat dengan
+> `python -m p03.figures3 ... --idx-success 512 --idx-fail 1247`.
+> Bagian "Tahap 3: uji akhir pada 654 citra" (`scripts/run_tahap3.sh`, `p03/evaluate_final.py`)
+> adalah jalur evaluasi alternatif tim.
 
 Kode proyek akhir Deep Learning Kelas A, kode paket P03.
 

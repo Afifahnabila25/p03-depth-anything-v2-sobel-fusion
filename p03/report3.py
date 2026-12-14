@@ -150,7 +150,8 @@ def main():
             if tag == "meta":
                 K["meta.torch"], K["meta.python"] = m.get("torch", "-"), m.get("python", "-")
                 K["meta.commit"] = (m.get("repo_commit") or "-")[:7]
-                K["meta.skala"] = " dan ".join(str(x) for x in m.get("scales", []))
+                sk = [str(x) for x in m.get("scales", [])]
+                K["meta.skala"] = (", ".join(sk[:-1]) + ", dan " + sk[-1]) if len(sk) > 1 else "".join(sk)
             else:
                 K["dmeta.presisi"] = m.get("precision", "-").replace("torch.", "")
     if a.figinfo and os.path.exists(a.figinfo):

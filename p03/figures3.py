@@ -67,7 +67,8 @@ def figure(c, i, path, heading):
     eb = best_box(M & B, roi)
     tb = best_box(S & ~B & V & ~ndimage.binary_dilation(B, iterations=8), roi)
     m = {k: depth_metrics(c[k], gt, V & B)["absrel"] for k in ("s518", "sobel", "gate")}
-    vmin, vmax = np.percentile(gt[V], [2, 98])
+    allv = np.concatenate([gt[V], c["s518"][V], c["gate"][V]])
+    vmin, vmax = np.percentile(allv, [2, 98])
 
     fig = plt.figure(figsize=(7.2, 6.3), constrained_layout=True)
     gs = fig.add_gridspec(3, 4, height_ratios=[1, 1, 1.05])
@@ -116,7 +117,7 @@ def figure(c, i, path, heading):
             if k == "rgb":
                 a_.imshow(patch)
             else:
-                pv = c["gt"][y:y + BOX, x:x + BOX]
+                pv = np.concatenate([c[kk][y:y + BOX, x:x + BOX].ravel() for kk in ("s518", "sobel", "gate")])
                 a_.imshow(patch, cmap="magma_r", vmin=np.percentile(pv, 2), vmax=np.percentile(pv, 98))
             a_.set_title(f"{lab}: {nm}", color=C_HIT if j == 0 else C_TEX)
             a_.set_xticks([]), a_.set_yticks([])
@@ -137,20 +138,30 @@ def main():
     ap.add_argument("--results", required=True)
     ap.add_argument("--gate-config", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--idx-success", type=int, default=None)
+    ap.add_argument("--idx-fail", type=int, default=None)
     a = ap.parse_args()
     cfg = json.load(open(a.gate_config))
     cfg = cfg.get("config", cfg)
-    rows = list(csv.DictReader(open(os.path.join(a.results, "per_image.csv"))))
-    val = lambda m: {int(r["idx"]): float(r["absrel_B"]) for r in rows
-                     if r["method"] == m and r["absrel_B"] not in ("", "nan")}
-    base, prop = val("s518"), val("gate")
-    gain = {i: base[i] - prop[i] for i in prop if i in base}
-    best, worst = max(gain, key=gain.get), min(gain, key=gain.get)
+    if a.idx_success is not None and a.idx_fail is not None:
+        best, worst = a.idx_success, a.idx_fail
+    else:
+        rows = list(csv.DictReader(open(os.path.join(a.results, "per_image.csv"))))
+        val = lambda m: {int(r["idx"]): float(r["absrel_B"]) for r in rows
+                         if r["method"] == m and r["absrel_B"] not in ("", "nan")}
+        base, prop = val("s518"), val("gate")
+        gain = {i: base[i] - prop[i] for i in prop if i in base}
+        # Contoh dipilih di antara citra "biasa": galat batas skala 518 tidak lebih dari median,
+        # supaya contoh tidak didominasi citra yang skalanya meleset jauh.
+        med = float(np.median(list(base.values())))
+        typical = {i: v for i, v in gain.items() if base[i] <= med}
+        best = a.idx_success if a.idx_success is not None else max(typical, key=typical.get)
+        worst = a.idx_fail if a.idx_fail is not None else min(typical, key=typical.get)
     os.makedirs(a.out, exist_ok=True)
     data = NYULabeled(a.mat)
     info = {}
-    for i, name, head in ((best, "gerbang_berhasil.png", "Perbaikan AbsRel batas terbesar (usulan dibanding 518)"),
-                          (worst, "gerbang_gagal.png", "Kenaikan AbsRel batas terbesar (usulan dibanding 518)")):
+    for i, name, head in ((best, "gerbang_berhasil.png", "Perbaikan AbsRel batas terbesar pada citra bergalat 518 di bawah median"),
+                          (worst, "gerbang_gagal.png", "Kenaikan AbsRel batas terbesar pada citra bergalat 518 di bawah median")):
         m = figure(load(data, a.pred, i, cfg), i, os.path.join(a.out, name), head)
         info[name] = {"idx": i, **m}
         print(name, i, {k: round(v, 4) for k, v in m.items()})
